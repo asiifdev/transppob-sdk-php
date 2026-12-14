@@ -1,6 +1,6 @@
 # transppob/sdk (PHP)
 
-SDK PHP resmi untuk TransPPOB API (lihat `openapi/openapi.yaml` — kontrak ini adalah sumber kebenaran; SDK diturunkan darinya).
+SDK PHP resmi untuk TransPPOB API — dokumentasi API lengkap di https://ppob.asiifdev.com/docs, spesifikasi mentah di https://ppob.asiifdev.com/openapi.yaml. Itulah sumber kebenaran; SDK ini diturunkan darinya.
 
 Mencakup seluruh permukaan kontrak publik: katalog, cek tagihan (quotes/validations), pesanan (`/orders`, cara
 yang disarankan untuk mulai), transaksi lanjutan, saldo, laporan, top-up, dan manajemen webhook endpoint +
@@ -15,7 +15,7 @@ composer require transppob/sdk
 ## Pakai
 
 > **Catatan bentuk respons:** setiap method mengembalikan larik asosiatif PHP hasil `json_decode($body, true)` —
-> amplop `['data' => ..., 'meta' => ...]` persis seperti badan JSON API (lihat kontrak di `openapi/openapi.yaml`),
+> amplop `['data' => ..., 'meta' => ...]` persis seperti badan JSON API (lihat kontrak di https://ppob.asiifdev.com/docs),
 > jadi selalu ambil lewat `['data']`. Perkecualian: `getCatalogRoot`/`getCatalogTree` (304 → `null`),
 > `deleteWebhookEndpoint` (204 → `void`), dan `report*` (bisa berupa string CSV mentah, lihat §5).
 
