@@ -2,7 +2,15 @@
     "name": "transppob/sdk",
     "description": "SDK PHP resmi untuk TransPPOB API",
     "type": "library",
-    "license": "proprietary",
+    "license": "MIT",
+    "homepage": "https://github.com/asiifdev/transppob-sdk-php",
+    "support": {
+        "issues": "https://github.com/asiifdev/transppob-sdk-php/issues",
+        "source": "https://github.com/asiifdev/transppob-sdk-php"
+    },
+    "authors": [
+        { "name": "Asiifdev Digital Agency" }
+    ],
     "require": {
         "php": ">=8.3",
         "ext-curl": "*",
