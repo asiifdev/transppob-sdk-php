@@ -1,10 +1,25 @@
+<p align="center">
+  <img src="https://ppob.asiifdev.com/brand/transppob-wordmark.svg" alt="TransPPOB" height="40">
+</p>
+
+<p align="center">
+  <a href="https://ppob.asiifdev.com">Website</a> ·
+  <a href="https://ppob.asiifdev.com/docs">Dokumentasi API</a> ·
+  <a href="https://packagist.org/packages/transppob/sdk">Packagist</a>
+</p>
+
 # transppob/sdk (PHP)
 
-SDK PHP resmi untuk TransPPOB API — dokumentasi API lengkap di https://ppob.asiifdev.com/docs, spesifikasi mentah di https://ppob.asiifdev.com/openapi.yaml. Itulah sumber kebenaran; SDK ini diturunkan darinya.
+**TransPPOB** adalah platform API PPOB (Payment Point Online Bank) multi-tenant: satu API yang konsisten, aman
+standar perbankan, dan terdokumentasi untuk pulsa, paket data, listrik PLN, e-wallet, voucher game, dan
+tagihan lainnya — dipakai merchant untuk membangun produk top-up/pembayaran mereka sendiri di atasnya.
+Dokumentasi API lengkap di https://ppob.asiifdev.com/docs (spesifikasi mentah: https://ppob.asiifdev.com/openapi.yaml)
+— itulah sumber kebenaran; SDK ini diturunkan darinya. Akses production saat ini lewat kemitraan/undangan.
 
-Mencakup seluruh permukaan kontrak publik: katalog, cek tagihan (quotes/validations), pesanan (`/orders`, cara
-yang disarankan untuk mulai), transaksi lanjutan, saldo, laporan, top-up, dan manajemen webhook endpoint +
-verifikasi tanda tangan. Satu dependensi non-inti: `ext-curl` (hampir selalu tersedia).
+Ini adalah SDK PHP resmi untuk API tersebut. Mencakup seluruh permukaan kontrak publik: katalog, cek tagihan
+(quotes/validations), pesanan (`/orders`, cara yang disarankan untuk mulai), transaksi lanjutan, saldo,
+laporan, top-up, dan manajemen webhook endpoint + verifikasi tanda tangan. Satu dependensi non-inti:
+`ext-curl` (hampir selalu tersedia).
 
 ## Pasang
 
@@ -15,9 +30,10 @@ composer require transppob/sdk
 ## Pakai
 
 > **Catatan bentuk respons:** setiap method mengembalikan larik asosiatif PHP hasil `json_decode($body, true)` —
-> amplop `['data' => ..., 'meta' => ...]` persis seperti badan JSON API (lihat kontrak di https://ppob.asiifdev.com/docs),
-> jadi selalu ambil lewat `['data']`. Perkecualian: `getCatalogRoot`/`getCatalogTree` (304 → `null`),
-> `deleteWebhookEndpoint` (204 → `void`), dan `report*` (bisa berupa string CSV mentah, lihat §5).
+> persis badan JSON yang dibalas API (lihat kontrak di https://ppob.asiifdev.com/docs), dengan isi sebenarnya
+> ada di elemen `['data']`-nya — jadi selalu ambil lewat `['data']`. Perkecualian:
+> `getCatalogRoot`/`getCatalogTree` (304 → `null`), `deleteWebhookEndpoint` (204 → `void`), dan `report*`
+> (bisa berupa string CSV mentah, lihat §5).
 
 ### 1. Inisialisasi client
 
