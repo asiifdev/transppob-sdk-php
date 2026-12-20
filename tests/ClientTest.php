@@ -151,4 +151,51 @@ final class ClientTest extends TestCase
         $this->expectException(UnexpectedResponseException::class);
         $client->reportTransactions(['format' => 'csv']);
     }
+
+    public function testOffersDanEndpointModularPositif(): void
+    {
+        $transport = new FakeTransport(200, ['data' => [], 'meta' => ['catalog_version' => 1]]);
+        $client = new Client('sk_test_abc', 'https://example.test/v1', $transport);
+
+        $client->listOffers(['q' => 'flash', 'category' => 'data']);
+        self::assertSame('https://example.test/v1/offers?q=flash&category=data', $transport->lastUrl);
+
+        $client->getOffer('TSEL/10K');
+        self::assertSame('https://example.test/v1/offers/TSEL%2F10K', $transport->lastUrl);
+
+        $client->listDataOffers(['min_quota_mb' => 2000, 'network_gen' => '4g']);
+        self::assertSame('https://example.test/v1/data/offers?min_quota_mb=2000&network_gen=4g', $transport->lastUrl);
+
+        $client->listGameOffers(['currency' => 'diamond', 'server_region' => 'brazil']);
+        self::assertSame('https://example.test/v1/games/offers?currency=diamond&server_region=brazil', $transport->lastUrl);
+
+        $client->listPulsaOffers();
+        self::assertSame('https://example.test/v1/pulsa/offers', $transport->lastUrl);
+
+        $client->listVoiceSmsOffers();
+        self::assertSame('https://example.test/v1/voice-sms/offers', $transport->lastUrl);
+
+        $client->listGiftVoucherOffers();
+        self::assertSame('https://example.test/v1/gift-vouchers/offers', $transport->lastUrl);
+
+        $client->listTvOffers();
+        self::assertSame('https://example.test/v1/tv/offers', $transport->lastUrl);
+
+        $client->listBillOffers();
+        self::assertSame('https://example.test/v1/bills/offers', $transport->lastUrl);
+
+        $client->listCheckOffers();
+        self::assertSame('https://example.test/v1/checks/offers', $transport->lastUrl);
+    }
+
+    public function testOffersNegatifDan304(): void
+    {
+        $transport = new FakeTransport(304, null);
+        $client = new Client('sk_test_abc', null, $transport);
+        self::assertNull($client->listDataOffers(null, '"etag-1"'));
+        self::assertSame('"etag-1"', $transport->lastHeaders['If-None-Match']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $client->listCategoryOffers('bad/module');
+    }
 }

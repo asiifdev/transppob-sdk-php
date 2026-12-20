@@ -156,6 +156,67 @@ final class Client
         return $this->request('GET', '/catalog/changes', ['since_version' => $sinceVersion] + ($params ?? []));
     }
 
+    // ---- Penawaran Terstruktur (Tahap 4) ----
+
+    public function listOffers(?array $params = null, ?string $ifNoneMatch = null): ?array
+    {
+        return $this->request('GET', '/offers', $params, null, null, $ifNoneMatch);
+    }
+
+    public function getOffer(string $code, ?string $ifNoneMatch = null): ?array
+    {
+        return $this->request('GET', '/offers/' . rawurlencode($code), null, null, null, $ifNoneMatch);
+    }
+
+    public function listCategoryOffers(string $module, ?array $params = null, ?string $ifNoneMatch = null): ?array
+    {
+        $slug = ltrim($module, '/');
+        if ($slug === '' || str_contains($slug, '/')) {
+            throw new InvalidArgumentException('Client: module tidak valid');
+        }
+        return $this->request('GET', '/' . rawurlencode($slug) . '/offers', $params, null, null, $ifNoneMatch);
+    }
+
+    public function listPulsaOffers(?array $params = null, ?string $ifNoneMatch = null): ?array
+    {
+        return $this->listCategoryOffers('pulsa', $params, $ifNoneMatch);
+    }
+
+    public function listDataOffers(?array $params = null, ?string $ifNoneMatch = null): ?array
+    {
+        return $this->listCategoryOffers('data', $params, $ifNoneMatch);
+    }
+
+    public function listVoiceSmsOffers(?array $params = null, ?string $ifNoneMatch = null): ?array
+    {
+        return $this->listCategoryOffers('voice-sms', $params, $ifNoneMatch);
+    }
+
+    public function listGameOffers(?array $params = null, ?string $ifNoneMatch = null): ?array
+    {
+        return $this->listCategoryOffers('games', $params, $ifNoneMatch);
+    }
+
+    public function listGiftVoucherOffers(?array $params = null, ?string $ifNoneMatch = null): ?array
+    {
+        return $this->listCategoryOffers('gift-vouchers', $params, $ifNoneMatch);
+    }
+
+    public function listTvOffers(?array $params = null, ?string $ifNoneMatch = null): ?array
+    {
+        return $this->listCategoryOffers('tv', $params, $ifNoneMatch);
+    }
+
+    public function listBillOffers(?array $params = null, ?string $ifNoneMatch = null): ?array
+    {
+        return $this->listCategoryOffers('bills', $params, $ifNoneMatch);
+    }
+
+    public function listCheckOffers(?array $params = null, ?string $ifNoneMatch = null): ?array
+    {
+        return $this->listCategoryOffers('checks', $params, $ifNoneMatch);
+    }
+
     // ---- Cek tagihan ----
 
     /** Cek tagihan pascabayar; harga dikunci sampai expires_at. Wajib $idempotencyKey. */
