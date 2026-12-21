@@ -27,7 +27,7 @@ final class ClientTest extends TestCase
 
         self::assertSame('ord_1', $res['data']['id']);
         self::assertSame(1, $transport->calls);
-        self::assertSame('https://ppob.asiifdev.com/v1/orders', $transport->lastUrl);
+        self::assertSame('https://api.transppob.asia/v1/orders', $transport->lastUrl);
         self::assertSame('POST', $transport->lastMethod);
         self::assertSame('Bearer sk_test_abc', $transport->lastHeaders['Authorization']);
         self::assertSame('application/json', $transport->lastHeaders['Content-Type']);
@@ -107,7 +107,7 @@ final class ClientTest extends TestCase
 
         $client->deleteWebhookEndpoint('whe_1');
 
-        self::assertSame('https://ppob.asiifdev.com/v1/webhook-endpoints/whe_1', $transport->lastUrl);
+        self::assertSame('https://api.transppob.asia/v1/webhook-endpoints/whe_1', $transport->lastUrl);
         self::assertSame('DELETE', $transport->lastMethod);
     }
 
@@ -140,7 +140,7 @@ final class ClientTest extends TestCase
 
         $client->getOrder('a/b');
 
-        self::assertSame('https://ppob.asiifdev.com/v1/orders/a%2Fb', $transport->lastUrl);
+        self::assertSame('https://api.transppob.asia/v1/orders/a%2Fb', $transport->lastUrl);
     }
 
     public function testReportTransactionsMelemparUnexpectedResponseExceptionSaatCsvGalatNegatif(): void

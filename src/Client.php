@@ -13,7 +13,7 @@ use InvalidArgumentException;
  */
 final class Client
 {
-    private const DEFAULT_BASE_URL = 'https://ppob.asiifdev.com/v1';
+    private const DEFAULT_BASE_URL = 'https://api.transppob.asia/v1';
     private const DEFAULT_TIMEOUT_MS = 30000;
 
     private string $apiKey;

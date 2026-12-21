@@ -9,7 +9,7 @@
         "source": "https://github.com/asiifdev/transppob-sdk-php"
     },
     "authors": [
-        { "name": "Asiifdev Digital Agency" }
+        { "name": "PT Asiifdev Digital Agency" }
     ],
     "require": {
         "php": ">=8.3",

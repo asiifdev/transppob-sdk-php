@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="https://ppob.asiifdev.com/brand/transppob-wordmark.svg" alt="TransPPOB" height="40">
+  <img src="https://transppob.asia/brand/transppob-wordmark.svg" alt="TransPPOB" height="40">
 </p>
 
 <p align="center">
-  <a href="https://ppob.asiifdev.com">Website</a> ·
-  <a href="https://ppob.asiifdev.com/docs">Dokumentasi API</a> ·
+  <a href="https://transppob.asia">Website</a> ·
+  <a href="https://docs.transppob.asia">Dokumentasi API</a> ·
   <a href="https://packagist.org/packages/transppob/sdk">Packagist</a>
 </p>
 
@@ -13,8 +13,8 @@
 **TransPPOB** adalah platform API PPOB (Payment Point Online Bank) multi-tenant: satu API yang konsisten, aman
 standar perbankan, dan terdokumentasi untuk pulsa, paket data, listrik PLN, e-wallet, voucher game, dan
 tagihan lainnya — dipakai merchant untuk membangun produk top-up/pembayaran mereka sendiri di atasnya.
-Dokumentasi API lengkap di https://ppob.asiifdev.com/docs (spesifikasi mentah: https://ppob.asiifdev.com/openapi.yaml)
-— itulah sumber kebenaran; SDK ini diturunkan darinya. Akses production saat ini lewat kemitraan/undangan.
+Dokumentasi API lengkap di https://docs.transppob.asia (spesifikasi mentah: https://api.transppob.asia/openapi.yaml)
+— itulah sumber kebenaran; SDK ini diturunkan darinya. Pendaftaran Sandbox instan & pengajuan KYC Produksi tersedia mandiri melalui https://app.transppob.asia/daftar/.
 
 Ini adalah SDK PHP resmi untuk API tersebut. Mencakup seluruh permukaan kontrak publik: katalog, cek tagihan
 (quotes/validations), pesanan (`/orders`, cara yang disarankan untuk mulai), transaksi lanjutan, saldo,
@@ -30,7 +30,7 @@ composer require transppob/sdk
 ## Pakai
 
 > **Catatan bentuk respons:** setiap method mengembalikan larik asosiatif PHP hasil `json_decode($body, true)` —
-> persis badan JSON yang dibalas API (lihat kontrak di https://ppob.asiifdev.com/docs), dengan isi sebenarnya
+> persis badan JSON yang dibalas API (lihat kontrak di https://docs.transppob.asia), dengan isi sebenarnya
 > ada di elemen `['data']`-nya — jadi selalu ambil lewat `['data']`. Perkecualian:
 > `getCatalogRoot`/`getCatalogTree` (304 → `null`), `deleteWebhookEndpoint` (204 → `void`), dan `report*`
 > (bisa berupa string CSV mentah, lihat §5).
