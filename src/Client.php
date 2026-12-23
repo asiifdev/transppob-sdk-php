@@ -271,6 +271,24 @@ final class Client
         return $this->request('GET', '/transactions/' . rawurlencode($id));
     }
 
+    // ---- Komplain (wajib diintegrasikan) ----
+
+    /** ['transaction_ids' => [...], 'reason' => 'not_received', 'note' => '']. Ajukan pada hari yang sama. */
+    public function createComplaint(array $input): array
+    {
+        return $this->request('POST', '/complaints', null, $input);
+    }
+
+    public function listComplaints(?array $params = null): array
+    {
+        return $this->request('GET', '/complaints', $params);
+    }
+
+    public function confirmComplaintDelivered(string $id): array
+    {
+        return $this->request('POST', '/complaints/' . rawurlencode($id) . '/confirm-delivered');
+    }
+
     // ---- Saldo ----
 
     public function getBalance(): array

@@ -183,3 +183,12 @@ $rotasi = $client->rotateWebhookSecret($endpoint['id'], bin2hex(random_bytes(16)
 composer install
 composer test   # PHPUnit
 ```
+
+## Komplain (wajib diintegrasikan)
+
+```php
+$client->createComplaint(['transaction_ids' => ['txn_...'], 'reason' => 'not_received']);
+$client->listComplaints(['status' => 'open']);
+```
+
+Ajukan pada hari yang sama dan dengarkan webhook `complaint.updated`.

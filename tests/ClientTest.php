@@ -60,6 +60,27 @@ final class ClientTest extends TestCase
         }
     }
 
+    public function testCreateComplaintMengirimSatuAlasanPositif(): void
+    {
+        $transport = new FakeTransport(200, ['data' => [['transaction_id' => 'txn_1', 'outcome' => 'created']]]);
+        $client = new Client('sk_test_abc', null, $transport);
+
+        $res = $client->createComplaint(['transaction_ids' => ['txn_1'], 'reason' => 'not_received']);
+
+        self::assertSame('created', $res['data'][0]['outcome']);
+        self::assertSame('POST', $transport->lastMethod);
+        self::assertSame('https://api.transppob.asia/v1/complaints', $transport->lastUrl);
+    }
+
+    public function testConfirmComplaintDeliveredGalatNegatif(): void
+    {
+        $transport = new FakeTransport(409, ['error' => ['code' => 'invalid_state', 'message' => 'Tidak bisa.', 'request_id' => 'req_3']]);
+        $client = new Client('sk_test_abc', null, $transport);
+
+        $this->expectException(ApiException::class);
+        $client->confirmComplaintDelivered('cmp_1');
+    }
+
     public function testMelemparUnexpectedResponseExceptionSaatBadanBukanJsonErrorNegatif(): void
     {
         $transport = new FakeTransport(502, '<html>502 bad gateway</html>');
