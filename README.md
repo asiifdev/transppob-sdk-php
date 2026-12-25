@@ -51,12 +51,11 @@ $client = new Client($_ENV['TRANSPPOB_API_KEY']);
 ```php
 $tree = $client->getCatalogTree(); // ['data' => [...pohon 5 level...], 'meta' => [...]]
 $hasil = $client->searchProducts('telkomsel pulsa'); // ['data' => [...Product...], 'meta' => [...]]
-$produk = $client->getProduct('telkomsel-pulsa-5000')['data'];
+$produk = $client->getProduct('TSEL5')['data'];
 ```
 
-`getCatalogRoot`/`getCatalogTree` mendukung caching HTTP lewat argumen kedua `$ifNoneMatch` (ETag dari
-panggilan sebelumnya) — kalau katalog belum berubah, server balas 304 dan method mengembalikan `null`
-(bukan error). Alternatif lebih sederhana untuk mendeteksi perubahan: `listCatalogChanges($sejakVersi)`
+`getCatalogRoot`/`getCatalogTree` dan `list*Offers` mendukung cache HTTP: simpan `$tree['etag']`, lalu kirim sebagai
+`$ifNoneMatch`. Bila katalog belum berubah, hasilnya `null` (bukan galat). Alternatif lebih sederhana untuk mendeteksi perubahan: `listCatalogChanges($sejakVersi)`
 dengan `$sejakVersi` dari `meta.catalog_version` pada respons `getCatalogTree`.
 
 ### 3. Buat transaksi — cara termudah: `createOrder()`
@@ -65,62 +64,73 @@ Ini jalur yang disarankan untuk kebanyakan kasus (satu panggilan, markup & harga
 
 ```php
 use TransPPOB\Sdk\ApiException;
+use TransPPOB\Sdk\NetworkException;
 use TransPPOB\Sdk\UnexpectedResponseException;
 
+$pesanan = [
+    'reference' => 'INV-1001', // ID pesanan milik Anda, satu untuk satu pembelian
+    'product_code' => 'TSEL5',
+    'customer_inputs' => ['customer_no' => '081234567890'],
+    'max_price' => 6000, // opsional: tolak bila harga sudah di atas ini
+];
 try {
-    $order = $client->createOrder([
-        'reference' => 'order-saya-001', // ID milik Anda sendiri, unik per percobaan transaksi baru
-        'product_code' => 'telkomsel-pulsa-5000',
-        'customer_inputs' => ['customer_no' => '081234567890'],
-    ])['data'];
+    $order = $client->createOrder($pesanan)['data'];
     // $order['status']: "pending" | "need_action" | "success" | "failed"
 
-    // Reference yang SAMA + payload yang SAMA → aman dipanggil ulang (retry aman, tidak beli ganda).
-    // Reference yang SAMA + payload BEDA → server menolak (bukan membuat transaksi baru diam-diam).
-
-    // Cek status kapan saja (mis. polling setelah status "pending"):
+    // Cek status kapan saja (misalnya sesudah "pending"):
     $terbaru = $client->getOrder($order['id'])['data'];
 
-    // Sebagian produk pascabayar butuh konfirmasi eksplisit setelah tagihan tampil ke user:
-    if ($terbaru['status'] === 'need_action' && ($terbaru['action']['type'] ?? null) === 'confirm_payment') {
-        // tampilkan $terbaru['action']['customer_name'] dan $terbaru['action']['amount'] ke user dulu...
-        $client->confirmOrder($order['id']); // ...baru konfirmasi setelah user setuju
+    // Pascabayar berhenti di need_action: tampilkan tagihannya, lalu bayar sesudah pengguna setuju.
+    if ($terbaru['status'] === 'need_action') {
+        echo $terbaru['action']['customer_name'], ' ', $terbaru['action']['amount']['amount'];
+        $client->confirmOrder($order['id']);
     }
 } catch (ApiException $e) {
-    // SELALU cabangkan pada $e->errorCode (stabil, mis. "insufficient_balance", "price_changed"),
-    // JANGAN pada $e->getMessage() (teks untuk manusia, bisa berubah tanpa pemberitahuan).
-    error_log("{$e->status} {$e->errorCode} {$e->requestId}"); // sertakan requestId saat lapor ke support
-} catch (UnexpectedResponseException $e) {
-    // Respons bukan JSON yang diharapkan — anggap gagal/pending, cek ulang via getOrder(...).
+    if ($e->status >= 500) {
+        // Hasil belum diketahui: kirim lagi $pesanan yang sama persis.
+    } elseif ($e->errorCode === 'rate_limited') {
+        // Tunggu $e->retryAfterSeconds detik, lalu ulangi.
+    } else {
+        // Ditolak, belum ada pembelian. Cabangkan pada errorCode, bukan getMessage().
+        error_log("{$e->status} {$e->errorCode} {$e->requestId} " . json_encode($e->details));
+    }
+} catch (NetworkException | UnexpectedResponseException $e) {
+    // HASIL BELUM DIKETAHUI: pesanan bisa saja sudah masuk. Jangan membuat reference baru.
+    // Kirim lagi $pesanan yang sama persis sampai dijawab.
 }
 ```
 
-### 4. Jalur lanjutan: quote → validasi → transaksi
+- **Mengulang aman.** `reference` dan isi yang sama mengembalikan pesanan semula dengan `'replayed' => true`, tanpa pembelian baru.
+- **Permintaan yang ditolak tidak menghabiskan `reference`.** Betulkan kode, nomor, atau `max_price`, lalu kirim lagi dengan `reference` yang sama.
+- **`reference_reuse`** berarti reference itu sudah punya pesanan dengan isi berbeda. Periksa dengan `$client->findOrdersByReference('INV-1001')` sebelum membeli lagi.
+- **`success` bisa berubah menjadi `failed`** bila dananya dikembalikan kemudian; `refunded_at` terisi. Dengarkan webhook `transaction.reversed`.
+
+### 4. Jalur lanjutan: cek tagihan, cek nama, transaksi
+
+`$idempotencyKey` wajib untuk `createQuote` dan `createTransaction`: buat satu per pembelian, simpan, dan pakai lagi
+saat mengulang.
 
 ```php
-$idemKey = bin2hex(random_bytes(16)); // wajib untuk createQuote
-$quote = $client->createQuote([
-    'product_code' => 'telkomsel-pulsa-5000',
-    'customer_inputs' => ['customer_no' => '081234567890'],
-], $idemKey)['data'];
-// tampilkan "Rp{$quote['total_price']['amount']}" ke user, berlaku sampai $quote['expires_at']...
-
-$validasi = $client->createValidation([
-    'product_code' => 'pln-pascabayar',
-    'customer_inputs' => ['customer_no' => '1234567890'],
-])['data'];
-if ($validasi['valid']) {
-    echo $validasi['customer_name']; // tampilkan nama pelanggan sebelum beli
+$nama = $client->createValidation(['product_code' => 'PLN20', 'customer_inputs' => ['customer_no' => '12345678901']])['data'];
+if ($nama['valid']) {
+    echo $nama['customer_name']; // tampilkan sebelum pelanggan membayar
 }
 
-$trx = $client->createTransaction(['quote_id' => $quote['quote_id']])['data']; // atau product_code + customer_inputs langsung
+$quote = $client->createQuote(
+    ['product_code' => 'PLN-PASCABAYAR', 'customer_inputs' => ['customer_no' => '530000000001']],
+    'INV-1002-cek',
+)['data'];
+// tampilkan $quote['total_price']; berlaku sampai $quote['expires_at']
+$trx = $client->createTransaction(['quote_id' => $quote['quote_id']], 'INV-1002-bayar')['data'];
+
+$akun = $client->createCheck(['product_code' => 'CDANA', 'customer_inputs' => ['customer_no' => '081234567890'], 'reference' => 'CEK-1'])['data'];
 ```
 
 ### 5. Saldo & laporan
 
 ```php
 $balance = $client->getBalance()['data']; // ['available' => ['amount', 'currency'], 'held' => ..., 'total' => ...]
-$movements = $client->listBalanceMovements(['limit' => 50])['data'];
+$movements = $client->listBalanceMovements(['from' => '2026-12-01', 'to' => '2026-12-14', 'type' => 'refund'])['data'];
 
 // Laporan transaksi, bisa larik JSON atau string CSV mentah tergantung format:
 $json = $client->reportTransactions(['from' => '2026-12-01', 'to' => '2026-12-14']);
@@ -135,8 +145,9 @@ if (is_string($csv)) {
 ```php
 $topup = $client->createTopup(
     ['amount' => 1_000_000, 'method' => 'bank_transfer', 'bank' => 'bca'],
-    bin2hex(random_bytes(16)), // idempotencyKey, wajib untuk createTopup
+    'TOPUP-2026-12-14-01', // idempotencyKey: simpan, pakai lagi saat mengulang
 )['data'];
+// Belum ditransfer dan ingin batal: $client->cancelTopup($topup['id']);
 ```
 
 ### 7. Webhook: terima & verifikasi event
@@ -156,6 +167,7 @@ if (!$ok) {
 }
 
 $event = json_decode($rawBody, true);
+// transaction.*: $event['data'] adalah transaksinya ($event['data']['id'], ['status'], ['reference']).
 // Simpan id event Anda sendiri sebelum memprosesnya, lalu skip kalau sudah pernah diproses —
 // webhook bisa dikirim lebih dari sekali (at-least-once delivery), proses harus idempoten.
 http_response_code(200); // balas cepat; proses berat lakukan async setelah respons 200
@@ -165,16 +177,19 @@ Mendaftar/kelola endpoint webhook lewat API (bukan dashboard):
 
 ```php
 $endpoint = $client->createWebhookEndpoint(
-    ['url' => 'https://toko-saya.com/webhook/transppob', 'event_types' => ['transaction.updated']],
-    bin2hex(random_bytes(16)), // idempotencyKey, wajib untuk createWebhookEndpoint
+    ['url' => 'https://toko-saya.com/webhook/transppob', 'event_types' => ['transaction.success', 'transaction.failed', 'transaction.reversed']],
+    'webhook-toko-saya', // idempotencyKey
 )['data'];
 if (isset($endpoint['secret'])) {
     // simpan SEKARANG — dipakai sebagai argumen ke-3 Webhook::verifySignature, hanya tampil sekali (saat create)
     simpanSecretAnda($endpoint['secret']);
 }
 
+// Sesudah server Anda sempat mati, kirim ulang semua yang gagal:
+$client->resendFailedWebhooks($endpoint['id']);
+
 // Rotasi secret berkala (secret lama tetap berlaku 24 jam agar tak ada downtime verifikasi):
-$rotasi = $client->rotateWebhookSecret($endpoint['id'], bin2hex(random_bytes(16)))['data'];
+$rotasi = $client->rotateWebhookSecret($endpoint['id'], 'rotasi-2026-12')['data'];
 ```
 
 ## Kembangkan

@@ -105,7 +105,7 @@ final class ClientTest extends TestCase
         $transport = new FakeTransport(201, ['data' => []]);
         $client = new Client('sk_test_abc', null, $transport);
 
-        $client->createTransaction(['product_code' => 'p1', 'customer_inputs' => []]);
+        $client->createCheck(['product_code' => 'p1', 'customer_inputs' => []]);
 
         self::assertArrayNotHasKey('Idempotency-Key', $transport->lastHeaders);
     }

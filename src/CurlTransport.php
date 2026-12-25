@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace TransPPOB\Sdk;
 
-use RuntimeException;
-
 /** Transport HTTP baku memakai ext-curl (satu-satunya dependensi non-inti; selalu tersedia di PHP umum). */
 final class CurlTransport implements HttpTransport
 {
@@ -13,7 +11,7 @@ final class CurlTransport implements HttpTransport
     {
         $ch = curl_init($url);
         if ($ch === false) {
-            throw new RuntimeException('gagal menginisialisasi curl');
+            throw new NetworkException('gagal menginisialisasi curl');
         }
 
         $headerLines = [];
@@ -39,17 +37,18 @@ final class CurlTransport implements HttpTransport
 
         $responseBody = curl_exec($ch);
         if ($responseBody === false) {
-            $error = curl_error($ch);
-            curl_close($ch);
-            throw new RuntimeException("permintaan HTTP gagal: $error");
+            throw new NetworkException(
+                'permintaan HTTP gagal, hasilnya belum diketahui: ' . curl_error($ch),
+                curl_errno($ch) === CURLE_OPERATION_TIMEDOUT,
+            );
         }
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         return [
             'status' => $status,
             'contentType' => $responseHeaders['content-type'] ?? '',
             'body' => (string) $responseBody,
+            'headers' => $responseHeaders,
         ];
     }
 }

@@ -19,9 +19,11 @@ final class ApiException extends RuntimeException
     public readonly string $requestId;
     public readonly array $details;
     public readonly ?string $docUrl;
+    /** Jeda yang diminta server (header Retry-After), dalam detik. Ada pada 429 dan sebagian 503. */
+    public readonly ?int $retryAfterSeconds;
 
     /** @param array{error: array{code:string,message:string,request_id:string,details?:array,doc_url?:string}} $body */
-    public function __construct(int $status, array $body)
+    public function __construct(int $status, array $body, ?int $retryAfterSeconds = null)
     {
         parent::__construct($body['error']['message']);
         $this->status = $status;
@@ -29,5 +31,6 @@ final class ApiException extends RuntimeException
         $this->requestId = $body['error']['request_id'];
         $this->details = $body['error']['details'] ?? [];
         $this->docUrl = $body['error']['doc_url'] ?? null;
+        $this->retryAfterSeconds = $retryAfterSeconds;
     }
 }

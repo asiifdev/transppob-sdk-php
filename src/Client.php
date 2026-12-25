@@ -41,7 +41,10 @@ final class Client
     {
         $url = $this->baseUrl . $path;
         if ($query) {
-            $filtered = array_filter($query, static fn ($v) => $v !== null);
+            $filtered = array_map(
+                static fn ($v) => is_bool($v) ? ($v ? 'true' : 'false') : $v,
+                array_filter($query, static fn ($v) => $v !== null),
+            );
             if ($filtered) {
                 $url .= '?' . http_build_query($filtered);
             }
@@ -51,7 +54,7 @@ final class Client
         $encodedBody = null;
         if ($body !== null) {
             $headers['Content-Type'] = 'application/json';
-            $encodedBody = json_encode($body, JSON_THROW_ON_ERROR);
+            $encodedBody = json_encode($body ?: new \stdClass(), JSON_THROW_ON_ERROR); // larik kosong = objek kosong, bukan []
         }
         if ($idempotencyKey !== null) {
             $headers['Idempotency-Key'] = $idempotencyKey;
@@ -61,6 +64,8 @@ final class Client
         }
 
         $res = $this->transport->send($method, $url, $headers, $encodedBody, $this->timeoutMs);
+
+        $resHeaders = $res['headers'] ?? [];
 
         if ($res['status'] === 204 || $res['status'] === 304) {
             return null;
@@ -84,12 +89,33 @@ final class Client
 
         if ($res['status'] >= 400) {
             if (is_array($parsed) && isset($parsed['error']['code'])) {
-                throw new ApiException($res['status'], $parsed);
+                throw new ApiException($res['status'], $parsed, self::retryAfter($resHeaders['retry-after'] ?? null));
             }
             throw new UnexpectedResponseException($res['status'], $res['body']);
         }
 
+        if (is_array($parsed)) {
+            if (isset($resHeaders['etag'])) {
+                $parsed['etag'] = $resHeaders['etag']; // kirim sebagai $ifNoneMatch pada panggilan berikutnya
+            }
+            if (($resHeaders['idempotent-replayed'] ?? '') === 'true') {
+                $parsed['replayed'] = true;
+            }
+        }
         return $parsed;
+    }
+
+    /** Header Retry-After dalam detik; bentuk tanggal ikut dihitung. */
+    private static function retryAfter(?string $value): ?int
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (ctype_digit($value)) {
+            return (int) $value;
+        }
+        $at = strtotime($value);
+        return $at === false ? null : max(0, $at - time());
     }
 
     // ---- Katalog ----
@@ -238,9 +264,19 @@ final class Client
 
     // ---- Pesanan ("Mulai di sini") ----
 
+    /**
+     * Aman diulang dengan `reference` dan isi yang sama: jawabannya pesanan semula dengan 'replayed' => true.
+     * Bila jawaban tidak sampai (NetworkException, UnexpectedResponseException, HTTP 5xx), ulangi persis seperti itu.
+     */
     public function createOrder(array $input): array
     {
         return $this->request('POST', '/orders', null, $input);
+    }
+
+    /** 0 atau 1 pesanan di 'data'. Kosong = reference itu belum menghasilkan pesanan. */
+    public function findOrdersByReference(string $reference): array
+    {
+        return $this->request('GET', '/orders', ['reference' => $reference]);
     }
 
     public function getOrder(string $id): array
@@ -253,10 +289,23 @@ final class Client
         return $this->request('POST', '/orders/' . rawurlencode($id) . '/confirm');
     }
 
+    // ---- Cek identitas (nickname game, akun e-wallet, pelanggan PLN) ----
+
+    /** Isi $input['reference'] atau $idempotencyKey (salah satu wajib). */
+    public function createCheck(array $input, ?string $idempotencyKey = null): array
+    {
+        return $this->request('POST', '/checks', null, $input, $idempotencyKey);
+    }
+
+    public function getCheck(string $id): array
+    {
+        return $this->request('GET', '/checks/' . rawurlencode($id));
+    }
+
     // ---- Transaksi (kontrol penuh) ----
 
-    /** Isi salah satu dari {product_code,customer_inputs} atau {quote_id}. Kebanyakan integrasi cukup pakai createOrder(). */
-    public function createTransaction(array $input, ?string $idempotencyKey = null): array
+    /** Isi salah satu dari {product_code,customer_inputs} atau {quote_id}. Kebanyakan integrasi cukup pakai createOrder(). Wajib $idempotencyKey. */
+    public function createTransaction(array $input, string $idempotencyKey): array
     {
         return $this->request('POST', '/transactions', null, $input, $idempotencyKey);
     }
@@ -296,7 +345,8 @@ final class Client
         return $this->request('GET', '/balance');
     }
 
-    public function listBalanceMovements(?array $params = null): array
+    /** $params: from, to, type, order, limit, cursor. format=csv mengembalikan string CSV mentah. */
+    public function listBalanceMovements(?array $params = null): array|string
     {
         return $this->request('GET', '/balance/movements', $params);
     }
@@ -333,6 +383,12 @@ final class Client
     public function getTopup(string $id): array
     {
         return $this->request('GET', '/topups/' . rawurlencode($id));
+    }
+
+    /** Membatalkan tagihan yang masih pending. Jangan dipakai bila sudah mentransfer. */
+    public function cancelTopup(string $id): array
+    {
+        return $this->request('POST', '/topups/' . rawurlencode($id) . '/cancel');
     }
 
     public function reportTopupPayment(string $id): array
@@ -377,6 +433,12 @@ final class Client
     public function sendWebhookTestEvent(string $id, string $idempotencyKey): array
     {
         return $this->request('POST', '/webhook-endpoints/' . rawurlencode($id) . '/test', null, null, $idempotencyKey);
+    }
+
+    /** Kirim ulang semua kiriman yang gagal permanen (baku 7 hari terakhir). Ulangi selama has_more true. */
+    public function resendFailedWebhooks(string $id, ?string $since = null): array
+    {
+        return $this->request('POST', '/webhook-endpoints/' . rawurlencode($id) . '/resend-failed', null, $since === null ? [] : ['since' => $since]);
     }
 
     public function listWebhookDeliveries(?array $params = null): array
